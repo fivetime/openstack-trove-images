@@ -14,6 +14,13 @@ import json, os
 path = '/etc/docker/daemon.json'
 conf = json.load(open(path)) if os.path.exists(path) else {}
 conf['shutdown-timeout'] = 200
+# A container's output is kept on the root disk, by default without a
+# limit: a PostgreSQL server logs there (every statement that fails), and
+# a root disk of 20 G would fill in time. Five files of 100 MB each for a
+# container; docker logs, and the guest log the agent publishes from it,
+# read across them.
+conf['log-driver'] = 'json-file'
+conf['log-opts'] = {'max-size': '100m', 'max-file': '5'}
 json.dump(conf, open(path, 'w'), indent=2)
 PY
 

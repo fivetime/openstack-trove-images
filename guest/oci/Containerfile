@@ -122,7 +122,11 @@ RUN set -eu; \
     systemctl enable containerd.service docker.service docker-hostnic.socket guest-agent.service trove-image-loader.path; \
     # The docker-stop-timeout element: a database gets 200 s to stop.
     mkdir -p /etc/docker /etc/systemd/system/docker.service.d; \
-    printf '{\n  "shutdown-timeout": 200\n}\n' > /etc/docker/daemon.json; \
+    # And a container's output, kept on the root disk, is limited to five
+    # files of 100 MB (without a limit by default: a PostgreSQL server
+    # logs there, and would fill a root disk of 20 G in time).
+    printf '{\n  "shutdown-timeout": 200,\n  "log-driver": "json-file",\n  "log-opts": {"max-size": "100m", "max-file": "5"}\n}\n' > /etc/docker/daemon.json; \
+    /opt/guest-agent-venv/bin/python -c 'import json; json.load(open("/etc/docker/daemon.json"))'; \
     printf '[Service]\nTimeoutStopSec=200\n' > /etc/systemd/system/docker.service.d/stop-timeout.conf; \
     # What only one platform needs (guest/<platform>/files/setup).
     test -n "$PLATFORM"; \
