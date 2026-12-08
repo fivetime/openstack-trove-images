@@ -14,7 +14,13 @@ name: Build Trove backup images
 #
 # Images go to ghcr.io with the workflow's own token. Guests pull them
 # through Harbor's ghcr proxy cache:
-#   harbor.tue.jp/cache-ghcr/fivetime/trove/db-backup-<datastore>
+#   harbor.tue.jp/cache-ghcr/fivetime/trove/db-backup@sha256:...
+#
+# Since trove rev 217 (2026-12-08) every new instance uses db-backup. The
+# db-backup-<datastore> images are only for instances created before, whose
+# guest configuration still names them; an entry goes when the last such
+# instance of its datastore version is gone. postgresql 19 is left for one
+# cluster.
 #
 # An image is rebuilt only when backup/ changed since it was built.
 

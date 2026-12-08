@@ -168,8 +168,12 @@ KVM 的版本选中。各平台的 datastore version 用对应的 `image_tags` �
 guest agent 做备份/恢复时,在这个镜像里执行 `python3 main.py --driver=<备份策略> ...`,所以镜像里
 必须是 **fork 的** `backup/` 代码 —— 上游镜像不认识 fork 新增的驱动。tag 同样是 datastore 版本号。
 
-- 产物:`ghcr.io/fivetime/trove/db-backup-<datastore>:<版本>`,用工作流自带的 token 推送,不需要额外凭据
-- guest 侧配置:`backup_docker_image = harbor.tue.jp/cache-ghcr/fivetime/trove/db-backup-<datastore>`
+- 产物:`ghcr.io/fivetime/trove/db-backup:1`(矩阵里 datastore 为 `none` 的一项),不带任何数据库的工具,
+  用工作流自带的 token 经 `skopeo copy` 推送,不需要额外凭据
+- guest 侧配置:`backup_docker_image = harbor.tue.jp/cache-ghcr/fivetime/trove/db-backup@sha256:...`(按摘要钉住),
+  工具在 `backup_tool_image` 里跑(数据库自己的镜像,MySQL 系用 `percona-xtrabackup`),2026-12-08 trove rev 217 起
+- 以前按数据库、按版本构建的 `db-backup-<datastore>:<版本>` 只给 rev 217 之前建的实例用(guest 配置在创建时写死)。
+  一个版本最后一个这样的实例删掉后,就从矩阵里去掉、删包。2026-12-08 只剩 `postgresql 19`(一个集群在用)
 - 在 GitHub 托管的 runner 上构建(只是 `docker build`,不需要 RaaS)
 - 每天 03:30 UTC 定时 + 手动;只有 fork 的 `backup/` 目录自上次构建后有改动才重建
   (镜像标签 `jp.tue.trove.backup-revision` 记着构建时 `backup/` 的最后一个 commit)
@@ -182,7 +186,8 @@ guest agent 做备份/恢复时,在这个镜像里执行 `python3 main.py --driv
 > 经 `harbor.tue.jp/cache-ghcr/...` 匿名拉取也是 200,没有做任何可见性设置。
 > 以后新增的镜像如果拉取返回 401/404,先到 GitHub 的 Packages 页面看这个包是不是 private。
 
-新增 datastore 或版本:往 `backup/images.json` 加一行。`strategy` 填 guest agent 实际传给 `--driver` 的值,
+新增 datastore 或版本:有 `backup_tool_image` 的 6 种(mysql/percona/pxc/mariadb/postgresql/mongodb)不需要备份镜像,
+只要工具镜像有这个版本的标签;其余的用 tar,也不需要。下面是以前往矩阵加一行时的规则,改 `none` 那一项时仍然适用:`strategy` 填 guest agent 实际传给 `--driver` 的值,
 即该 datastore 的 app 类 `get_backup_strategy()` 的返回值 —— **不一定等于** `[<datastore>] backup_strategy` 的默认值:
 MySQL 和 Percona 的默认值是 `innobackupex`,实际永远返回 `xtrabackup`(`trove/guestagent/datastore/mysql/service.py`)。
 第一版流水线从配置默认值取策略名,结果对 mysql 镜像验证的是 guest 不会用的驱动。
