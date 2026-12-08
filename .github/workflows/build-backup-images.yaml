@@ -18,9 +18,8 @@ name: Build Trove backup images
 #
 # Since trove rev 217 (2026-12-08) every new instance uses db-backup. The
 # db-backup-<datastore> images are only for instances created before, whose
-# guest configuration still names them; an entry goes when the last such
-# instance of its datastore version is gone. postgresql 19 is left for one
-# cluster.
+# guest configuration still names them. The last such instance went on
+# 2026-12-08 and so did those images: only db-backup is built.
 #
 # An image is rebuilt only when backup/ changed since it was built.
 

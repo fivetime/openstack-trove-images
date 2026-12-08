@@ -173,7 +173,7 @@ guest agent 做备份/恢复时,在这个镜像里执行 `python3 main.py --driv
 - guest 侧配置:`backup_docker_image = harbor.tue.jp/cache-ghcr/fivetime/trove/db-backup@sha256:...`(按摘要钉住),
   工具在 `backup_tool_image` 里跑(数据库自己的镜像,MySQL 系用 `percona-xtrabackup`),2026-12-08 trove rev 217 起
 - 以前按数据库、按版本构建的 `db-backup-<datastore>:<版本>` 只给 rev 217 之前建的实例用(guest 配置在创建时写死)。
-  一个版本最后一个这样的实例删掉后,就从矩阵里去掉、删包。2026-12-08 只剩 `postgresql 19`(一个集群在用)
+  2026-12-08 最后一个这样的实例删掉后,这些镜像全部从矩阵里去掉、包已删,现在只构建 `db-backup`
 - 在 GitHub 托管的 runner 上构建(只是 `docker build`,不需要 RaaS)
 - 每天 03:30 UTC 定时 + 手动;只有 fork 的 `backup/` 目录自上次构建后有改动才重建
   (镜像标签 `jp.tue.trove.backup-revision` 记着构建时 `backup/` 的最后一个 commit)

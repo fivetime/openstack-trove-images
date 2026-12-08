@@ -1,4 +1,3 @@
 [
-  {"datastore": "postgresql", "version": "19", "os_version": "24.04", "strategy": "pg_basebackup"},
   {"datastore": "none", "version": "1", "os_version": "24.04", "strategy": "mariabackup xtrabackup pg_basebackup mongodump redisbackup valkeybackup keydbbackup nodetoolsnapshot couchdbbackup couchbasebackup verticabackup db2backup"}
 ]
