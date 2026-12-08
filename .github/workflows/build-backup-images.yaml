@@ -8,7 +8,7 @@ name: Build Trove backup images
 # does not know the datastores the fork adds. It pulls the image named by
 # [<datastore>] backup_docker_image, tagged with the datastore version, so
 # the tag here is the datastore version and nothing else. The exception is
-# db-backup-generic (datastore "none"), without the tools of any datastore: the
+# db-backup (datastore "none"), without the tools of any datastore: the
 # guest agent runs them in [<datastore>] backup_tool_image, and the tag is
 # fixed, for the guest configuration names it.
 #
@@ -88,17 +88,11 @@ jobs:
           echo "head=$(git -C trove rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           # "none" is the image without the tools of any datastore, for
           # guest agents that run them in their own image
-          # (backup_tool_image): db-backup-generic:<version>. Its package
-          # is linked to this repository (the source label below), which
-          # gives this workflow write access when the push creates it; a
-          # package linked to openstack-trove refused the push (denied)
-          # until that access was granted by hand.
+          # (backup_tool_image): db-backup:<version>.
           if [[ "$DATASTORE" == "none" ]]; then
-            echo "image=$IMAGE_PREFIX-generic:$VERSION" >> "$GITHUB_OUTPUT"
-            echo "source=https://github.com/${{ github.repository }}" >> "$GITHUB_OUTPUT"
+            echo "image=$IMAGE_PREFIX:$VERSION" >> "$GITHUB_OUTPUT"
           else
             echo "image=$IMAGE_PREFIX-$DATASTORE:$VERSION" >> "$GITHUB_OUTPUT"
-            echo "source=https://github.com/fivetime/openstack-trove" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Log in to ghcr.io
@@ -132,7 +126,7 @@ jobs:
             --build-arg DATASTORE="$DATASTORE" \
             --build-arg DATASTORE_VERSION="$VERSION" \
             --build-arg BASE_OS_VERSION="$OS_VERSION" \
-            --label "org.opencontainers.image.source=${{ steps.rev.outputs.source }}" \
+            --label "org.opencontainers.image.source=https://github.com/fivetime/openstack-trove" \
             --label "org.opencontainers.image.revision=${{ steps.rev.outputs.head }}" \
             --label "jp.tue.trove.backup-revision=${{ steps.rev.outputs.backup }}" \
             --tag "$IMAGE"
