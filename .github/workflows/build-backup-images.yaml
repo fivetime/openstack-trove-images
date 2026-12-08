@@ -160,5 +160,11 @@ jobs:
         env:
           IMAGE: ${{ steps.rev.outputs.image }}
         run: |
-          docker push "$IMAGE"
+          # skopeo, not docker push: docker mounts a layer it has seen in
+          # another registry repository instead of pushing it, and the
+          # runners have pulled ghcr.io/github/gh-aw-mcpg, which holds the
+          # empty layer. Mounted from another owner's package first, a new
+          # package (db-backup, 2026-12-08) refused the manifest: denied.
+          skopeo copy --dest-creds "${{ github.actor }}:${{ secrets.GITHUB_TOKEN }}" \
+            "docker-daemon:$IMAGE" "docker://$IMAGE"
           echo "Pushed $IMAGE from trove ${{ steps.rev.outputs.head }}" >> "$GITHUB_STEP_SUMMARY"
