@@ -7,7 +7,10 @@ name: Build Trove backup images
 # image, so the image has to carry the fork's drivers: an upstream image
 # does not know the datastores the fork adds. It pulls the image named by
 # [<datastore>] backup_docker_image, tagged with the datastore version, so
-# the tag here is the datastore version and nothing else.
+# the tag here is the datastore version and nothing else. The exception is
+# db-backup (datastore "none"), without the tools of any datastore: the
+# guest agent runs them in [<datastore>] backup_tool_image, and the tag is
+# fixed, for the guest configuration names it.
 #
 # Images go to ghcr.io with the workflow's own token. Guests pull them
 # through Harbor's ghcr proxy cache:
@@ -83,7 +86,14 @@ jobs:
           # whether it is stale, not the branch head.
           echo "backup=$(git -C trove log -1 --format=%H -- backup)" >> "$GITHUB_OUTPUT"
           echo "head=$(git -C trove rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-          echo "image=$IMAGE_PREFIX-$DATASTORE:$VERSION" >> "$GITHUB_OUTPUT"
+          # "none" is the image without the tools of any datastore, for
+          # guest agents that run them in their own image
+          # (backup_tool_image): db-backup:<version>.
+          if [[ "$DATASTORE" == "none" ]]; then
+            echo "image=$IMAGE_PREFIX:$VERSION" >> "$GITHUB_OUTPUT"
+          else
+            echo "image=$IMAGE_PREFIX-$DATASTORE:$VERSION" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Log in to ghcr.io
         run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
@@ -130,9 +140,13 @@ jobs:
           # datastore app's get_backup_strategy(). That is not always the
           # [<datastore>] backup_strategy default; MySQL and Percona return
           # xtrabackup whatever the option says.
-          strategy="${{ matrix.image.strategy }}"
-          echo "backup strategy for $DATASTORE: $strategy"
-          docker run --rm -i "$IMAGE" python3 - "$strategy" < images/backup/smoke.py
+          # A space-separated list: the image without tools serves them all.
+          for strategy in ${{ matrix.image.strategy }}; do
+            echo "backup strategy for $DATASTORE: $strategy"
+            docker run --rm -i "$IMAGE" python3 - "$strategy" < images/backup/smoke.py
+          done
+          # It starts the tools in their image with the docker client.
+          docker run --rm "$IMAGE" docker --version
           # The check has to be able to fail: a driver that does not exist
           # must be refused.
           if docker run --rm -i "$IMAGE" python3 - no-such-driver \
