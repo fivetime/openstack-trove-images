@@ -39,10 +39,15 @@ FROM ${BASE_IMAGE} AS agent
 ARG UPPER_CONSTRAINTS_URL=https://opendev.org/openstack/requirements/raw/branch/master/upper-constraints.txt
 RUN set -eu; \
     snapshot="-o Dir::Etc::SourceList=/dev/null -o Dir::Etc::SourceParts=/usr/share/oci-system/apt -o Acquire::Retries=5"; \
-    apt-get $snapshot -o APT::Update::Error-Mode=any update; \
-    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $snapshot \
-        build-essential git python3-dev python3-venv \
-        libffi-dev libssl-dev libxml2-dev libxslt1-dev libyaml-dev; \
+    packages="build-essential git python3-dev python3-venv \
+        libffi-dev libssl-dev libxml2-dev libxslt1-dev libyaml-dev"; \
+    # The snapshot service answers 5xx for a file now and then, for hours on
+    # some days: what was fetched stays in apt's cache, so asking again gets
+    # only what is missing.
+    again() { n=0; until "$@"; do n=$((n + 1)); [ "$n" -lt 12 ] || return 1; sleep 60; done; }; \
+    again apt-get $snapshot -o APT::Update::Error-Mode=any update; \
+    again apt-get install -y --download-only --no-install-recommends $snapshot $packages; \
+    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $snapshot $packages; \
     rm -rf /var/lib/apt/lists/*
 COPY trove /opt/guest-agent
 RUN set -eu; \
@@ -76,10 +81,13 @@ ARG FILES
 # the base does not have.
 RUN set -eu; \
     snapshot="-o Dir::Etc::SourceList=/dev/null -o Dir::Etc::SourceParts=/usr/share/oci-system/apt -o Acquire::Retries=5"; \
-    apt-get $snapshot -o APT::Update::Error-Mode=any update; \
-    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $snapshot \
-        docker.io containerd runc apparmor iptables \
-        crudini psmisc rsync acl logrotate; \
+    packages="docker.io containerd runc apparmor iptables \
+        crudini psmisc rsync acl logrotate"; \
+    # As in the first stage: asked again, apt fetches only what is missing.
+    again() { n=0; until "$@"; do n=$((n + 1)); [ "$n" -lt 12 ] || return 1; sleep 60; done; }; \
+    again apt-get $snapshot -o APT::Update::Error-Mode=any update; \
+    again apt-get install -y --download-only --no-install-recommends $snapshot $packages; \
+    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $snapshot $packages; \
     dpkg-query -W > /usr/share/oci-system/packages.txt; \
     apt-get clean; \
     rm -rf /var/lib/apt/lists/*
