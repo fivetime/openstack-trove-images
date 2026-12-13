@@ -26,4 +26,10 @@ install -D -g root -o root -m 0644 "$files/trove-data-volumes.service" /etc/syst
 mkdir -p /etc/systemd/system/docker.service.d
 printf '[Unit]\nRequires=trove-data-volumes.service\nAfter=trove-data-volumes.service\n' > /etc/systemd/system/docker.service.d/trove-data-volumes.conf
 systemctl enable trove-data-volumes.service
+# Until the first reboot the data volume's fuse4fs runs in the agent's
+# cgroup, as the agent mounts a new volume itself: with the unit's
+# KillMode=mixed a restart or a crash of the agent killed it, and the
+# database lost its disk ("Transport endpoint is not connected").
+mkdir -p /etc/systemd/system/guest-agent.service.d
+printf '[Service]\nKillMode=process\n' > /etc/systemd/system/guest-agent.service.d/keep-data-volume.conf
 command -v fuse4fs >/dev/null
