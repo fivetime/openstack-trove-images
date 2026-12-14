@@ -55,7 +55,10 @@ env:
 
 jobs:
   guest:
-    runs-on: self-hosted
+    # Not the default label: that one is Ubuntu 26.04, whose sudo (sudo-rs)
+    # ignores -E. diskimage-builder passes ARCH and the DIB_* settings to its
+    # hooks with sudo -E and stops with KeyError: 'ARCH' there.
+    runs-on: raas-ubuntu-24.04
     timeout-minutes: 90
     steps:
       - name: Check out this repo
